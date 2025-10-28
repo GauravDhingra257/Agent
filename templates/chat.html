@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Account Management Chatbot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .chat-container {
+            width: 90%;
+            max-width: 800px;
+            height: 80vh;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #f8f9fa;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: flex-start;
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        .message-content {
+            max-width: 70%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            word-wrap: break-word;
+        }
+
+        .message.user .message-content {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.bot .message-content {
+            background: white;
+            color: #333;
+            border: 1px solid #e1e5e9;
+            border-bottom-left-radius: 4px;
+        }
+
+        .chat-input-container {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #e1e5e9;
+        }
+
+        .chat-input-form {
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid #e1e5e9;
+            border-radius: 25px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .chat-input:focus {
+            border-color: #667eea;
+        }
+
+        .send-button {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: transform 0.2s;
+        }
+
+        .send-button:hover {
+            transform: translateY(-2px);
+        }
+
+        .send-button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .typing-indicator {
+            display: none;
+            padding: 12px 16px;
+            background: white;
+            border: 1px solid #e1e5e9;
+            border-radius: 18px;
+            border-bottom-left-radius: 4px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .welcome-message {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+            margin: 20px 0;
+        }
+
+        .api-status {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 5px 10px;
+            background: #28a745;
+            color: white;
+            border-radius: 15px;
+            font-size: 12px;
+        }
+
+        .plan-indicator {
+            position: absolute;
+            top: 10px;
+            right: 120px;
+            padding: 5px 10px;
+            background: #17a2b8;
+            color: white;
+            border-radius: 15px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .plan-indicator:hover {
+            background: #138496;
+        }
+
+        .plan-modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+
+        .plan-content {
+            background-color: white;
+            margin: 5% auto;
+            padding: 20px;
+            border-radius: 10px;
+            width: 80%;
+            max-width: 800px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .plan-step {
+            background: #f8f9fa;
+            border-left: 4px solid #007bff;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 0 5px 5px 0;
+        }
+
+        .plan-step.completed {
+            border-left-color: #28a745;
+            background: #d4edda;
+        }
+
+        .plan-step.current {
+            border-left-color: #ffc107;
+            background: #fff3cd;
+        }
+
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .close:hover {
+            color: black;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            padding: 12px 16px;
+            border-radius: 18px;
+            margin-bottom: 15px;
+        }
+
+        @media (max-width: 600px) {
+            .chat-container {
+                width: 95%;
+                height: 90vh;
+            }
+            
+            .message-content {
+                max-width: 85%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            🤖 Account Management Assistant
+            <div class="plan-indicator" id="planIndicator" onclick="showPlan()">📋 Plan</div>
+            <div class="api-status" id="apiStatus">🟢 Connected</div>
+        </div>
+        
+        <div class="chat-messages" id="chatMessages">
+            <div class="welcome-message">
+                👋 Hello! I'm your Account Management Assistant. I can help you with various account operations like creating users, managing accounts, checking balances, and more. What would you like to do today?
+            </div>
+        </div>
+        
+        <div class="typing-indicator" id="typingIndicator">
+            Assistant is typing...
+        </div>
+        
+        <div class="chat-input-container">
+            <form class="chat-input-form" id="chatForm">
+                <input 
+                    type="text" 
+                    class="chat-input" 
+                    id="messageInput" 
+                    placeholder="Type your message here..."
+                    autocomplete="off"
+                >
+                <button type="submit" class="send-button" id="sendButton">
+                    Send
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Plan Modal -->
+    <div id="planModal" class="plan-modal">
+        <div class="plan-content">
+            <span class="close" onclick="hidePlan()">&times;</span>
+            <h2>📋 Current Execution Plan</h2>
+            <div id="planContent">
+                <p>No plan available. Send a message to see the execution plan!</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const chatMessages = document.getElementById('chatMessages');
+        const messageInput = document.getElementById('messageInput');
+        const sendButton = document.getElementById('sendButton');
+        const chatForm = document.getElementById('chatForm');
+        const typingIndicator = document.getElementById('typingIndicator');
+        const apiStatus = document.getElementById('apiStatus');
+        const planIndicator = document.getElementById('planIndicator');
+        const planModal = document.getElementById('planModal');
+        const planContent = document.getElementById('planContent');
+
+        let sessionId = 'session_' + Date.now();
+        let currentPlan = null;
+
+        // Check API health on load
+        async function checkHealth() {
+            try {
+                const response = await fetch('/health');
+                const data = await response.json();
+                if (data.status === 'healthy') {
+                    apiStatus.textContent = '🟢 Connected';
+                    apiStatus.style.background = '#28a745';
+                } else {
+                    apiStatus.textContent = '🔴 Disconnected';
+                    apiStatus.style.background = '#dc3545';
+                }
+            } catch (error) {
+                apiStatus.textContent = '🔴 Error';
+                apiStatus.style.background = '#dc3545';
+            }
+        }
+
+        // Add message to chat
+        function addMessage(content, isUser = false, isError = false) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user' : 'bot'}`;
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.className = `message-content ${isError ? 'error-message' : ''}`;
+            contentDiv.textContent = content;
+            
+            messageDiv.appendChild(contentDiv);
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // Show/hide typing indicator
+        function showTyping(show = true) {
+            typingIndicator.style.display = show ? 'block' : 'none';
+            if (show) {
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+        }
+
+        // Send message
+        async function sendMessage(message) {
+            if (!message.trim()) return;
+
+            // Add user message
+            addMessage(message, true);
+            messageInput.value = '';
+            sendButton.disabled = true;
+            showTyping(true);
+
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        session_id: sessionId
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    addMessage(data.response);
+                    // Update plan after successful message
+                    await updatePlan();
+                } else {
+                    addMessage('Sorry, I encountered an error processing your request.', false, true);
+                }
+            } catch (error) {
+                addMessage('Sorry, I couldn\'t connect to the server. Please try again.', false, true);
+            } finally {
+                showTyping(false);
+                sendButton.disabled = false;
+                messageInput.focus();
+            }
+        }
+
+        // Handle form submission
+        chatForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const message = messageInput.value.trim();
+            if (message) {
+                sendMessage(message);
+            }
+        });
+
+        // Handle Enter key
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                const message = messageInput.value.trim();
+                if (message) {
+                    sendMessage(message);
+                }
+            }
+        });
+
+        // Initialize
+        checkHealth();
+        messageInput.focus();
+
+        // Check health every 30 seconds
+        setInterval(checkHealth, 30000);
+
+        // Plan-related functions
+        async function updatePlan() {
+            try {
+                const response = await fetch('/plan');
+                const data = await response.json();
+                
+                if (data.message) {
+                    currentPlan = null;
+                    planIndicator.style.display = 'none';
+                } else {
+                    currentPlan = data;
+                    planIndicator.style.display = 'block';
+                    planIndicator.textContent = `📋 Plan (${data.total_steps} steps)`;
+                }
+            } catch (error) {
+                console.error('Failed to update plan:', error);
+            }
+        }
+
+        function showPlan() {
+            if (currentPlan) {
+                displayPlan(currentPlan);
+                planModal.style.display = 'block';
+            } else {
+                planContent.innerHTML = '<p>No plan available. Send a message to see the execution plan!</p>';
+                planModal.style.display = 'block';
+            }
+        }
+
+        function hidePlan() {
+            planModal.style.display = 'none';
+        }
+
+        function displayPlan(plan) {
+            let html = `
+                <div style="margin-bottom: 20px;">
+                    <h3>🎯 ${plan.user_intent}</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0;">
+                        <div><strong>Operation Type:</strong> ${plan.operation_type}</div>
+                        <div><strong>Total Steps:</strong> ${plan.total_steps}</div>
+                        <div><strong>Estimated Time:</strong> ${plan.estimated_completion_time}</div>
+                        <div><strong>Risk Level:</strong> ${plan.risk_level}</div>
+                    </div>
+                </div>
+            `;
+
+            if (plan.missing_information && plan.missing_information.length > 0) {
+                html += `
+                    <div style="background: #fff3cd; border: 1px solid #ffeaa7; padding: 10px; border-radius: 5px; margin: 10px 0;">
+                        <strong>⚠️ Missing Information:</strong>
+                        <ul style="margin: 5px 0 0 20px;">
+                            ${plan.missing_information.map(info => `<li>${info.replace('_', ' ').toUpperCase()}</li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            }
+
+            html += '<h4>📋 Execution Steps:</h4>';
+            
+            plan.steps.forEach((step, index) => {
+                const statusClass = index === 0 ? 'current' : '';
+                html += `
+                    <div class="plan-step ${statusClass}">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <strong>Step ${step.step_number}: ${step.description}</strong>
+                            <span style="font-size: 12px; color: #666;">${step.estimated_time}</span>
+                        </div>
+                        <div style="font-size: 12px; color: #666; margin-top: 5px;">
+                            <div><strong>Operation:</strong> ${step.operation_id}</div>
+                            ${step.required_params.length > 0 ? `<div><strong>Required:</strong> ${step.required_params.join(', ')}</div>` : ''}
+                            ${step.dependencies.length > 0 ? `<div><strong>Depends on:</strong> Steps ${step.dependencies.join(', ')}</div>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+
+            planContent.innerHTML = html;
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            if (event.target === planModal) {
+                hidePlan();
+            }
+        }
+    </script>
+</body>
+</html>
